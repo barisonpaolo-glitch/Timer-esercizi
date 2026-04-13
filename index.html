@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Interval Timer Pro</title>
+  <meta name="description" content="Timer a intervalli installabile come app: esercizio, pausa, ripetizioni e progresso totale." />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Interval Timer" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <style>
+    :root {
+      --bg-1: #0b1020;
+      --bg-2: #121a33;
+      --panel: rgba(255,255,255,0.08);
+      --panel-border: rgba(255,255,255,0.12);
+      --core: rgba(17,24,46,0.92);
+      --text: #eef2ff;
+      --muted: #aab5d3;
+      --exercise: #2ecc71;
+      --rest: #f59e0b;
+      --overall: #7b7cff;
+      --danger: #ff5f6d;
+      --accent: #6ea8fe;
+      --shadow: 0 24px 64px rgba(0,0,0,0.36);
+      --radius: 28px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top right, rgba(123,124,255,0.18), transparent 25%),
+        radial-gradient(circle at bottom left, rgba(46,204,113,0.12), transparent 28%),
+        linear-gradient(135deg, var(--bg-1), var(--bg-2));
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: min(1120px, 100%);
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(310px, 0.95fr);
+      gap: 22px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .hero, .controls {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .title-wrap h1 {
+      margin: 0;
+      font-size: clamp(1.7rem, 2.8vw, 2.7rem);
+      line-height: 1;
+      letter-spacing: -0.05em;
+    }
+    .title-wrap p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 38ch;
+    }
+    .status-pill {
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      white-space: nowrap;
+    }
+    .status-pill.exercise { background: rgba(46,204,113,0.16); color: #c8ffd9; }
+    .status-pill.rest { background: rgba(245,158,11,0.16); color: #ffe2a9; }
+    .status-pill.paused { background: rgba(110,168,254,0.16); color: #d7e6ff; }
+    .status-pill.done { background: rgba(255,95,109,0.16); color: #ffd4d8; }
+    .timer-wrap { display: grid; place-items: center; padding: 2px 0 0; }
+    .timer-shell {
+      position: relative;
+      width: min(78vw, 470px);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      isolation: isolate;
+    }
+    .ring-svg {
+      position: absolute;
+      inset: 0;
+      transform: rotate(-90deg);
+      overflow: visible;
+      filter: drop-shadow(0 16px 34px rgba(0,0,0,0.25));
+    }
+    .ring-track, .ring-progress { fill: none; stroke-linecap: round; }
+    .ring-overall-track { stroke: rgba(123,124,255,0.17); stroke-width: 12; }
+    .ring-overall-progress { stroke: var(--overall); stroke-width: 12; }
+    .ring-phase-track { stroke: rgba(255,255,255,0.10); stroke-width: 16; }
+    .ring-phase-progress { stroke: var(--exercise); stroke-width: 16; transition: stroke 180ms ease; }
+    .core {
+      position: relative;
+      width: 66.5%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24px 16px;
+      background:
+        radial-gradient(circle at 30% 25%, rgba(255,255,255,0.08), transparent 34%),
+        linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.018)),
+        var(--core);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -20px 50px rgba(0,0,0,0.10);
+      z-index: 1;
+    }
+    .phase-label {
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      font-size: 0.74rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .timer-value {
+      margin: 0;
+      font-size: clamp(3.6rem, 11vw, 6.4rem);
+      line-height: 0.92;
+      font-weight: 800;
+      letter-spacing: -0.07em;
+    }
+    .round-label {
+      margin-top: 8px;
+      font-size: 0.98rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .session-meta {
+      margin-top: 14px;
+      width: min(250px, 100%);
+      display: grid;
+      gap: 8px;
+    }
+    .meta-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .meta-row strong {
+      color: var(--text);
+      font-size: 0.98rem;
+      letter-spacing: -0.02em;
+    }
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .install-row {
+      display: flex;
+      justify-content: center;
+      margin-top: -2px;
+    }
+    button {
+      border: 0;
+      border-radius: 18px;
+      padding: 16px 18px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease, background 160ms ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(1px); }
+    .primary {
+      background: linear-gradient(135deg, #6ea8fe, #7b7cff);
+      color: white;
+      box-shadow: 0 14px 26px rgba(110,168,254,0.28);
+    }
+    .secondary {
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+    .danger {
+      background: rgba(255,95,109,0.14);
+      color: #ffdce0;
+      border: 1px solid rgba(255,95,109,0.22);
+    }
+    .install-button {
+      display: none;
+      background: rgba(46,204,113,0.16);
+      color: #d3ffe1;
+      border: 1px solid rgba(46,204,113,0.22);
+      padding: 12px 18px;
+      border-radius: 16px;
+      font-size: 0.95rem;
+      font-weight: 800;
+    }
+    .install-button.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .mini-card, .switch-row {
+      padding: 16px 18px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .mini-card .k {
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin-bottom: 6px;
+    }
+    .mini-card .v {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .section-title {
+      margin: 0;
+      font-size: 1.16rem;
+      letter-spacing: -0.03em;
+    }
+    .settings-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 8px; }
+    label {
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 14px 15px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(9, 12, 22, 0.55);
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 700;
+      outline: none;
+      transition: border-color 180ms ease, transform 180ms ease;
+    }
+    input[type="number"]:focus {
+      border-color: rgba(110,168,254,0.85);
+      transform: translateY(-1px);
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .switch-row small { display: block; color: var(--muted); margin-top: 4px; }
+    .toggle { position: relative; width: 60px; height: 34px; flex: 0 0 auto; }
+    .toggle input { display: none; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+      transition: 180ms ease;
+      cursor: pointer;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      left: 4px;
+      top: 4px;
+      border-radius: 50%;
+      background: white;
+      transition: 180ms ease;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.24);
+    }
+    .toggle input:checked + .slider { background: rgba(110,168,254,0.85); }
+    .toggle input:checked + .slider::before { transform: translateX(26px); }
+    .hint {
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.55;
+      margin: 0;
+    }
+    .footer-note {
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.5;
+      margin-top: -4px;
+    }
+    .flash { animation: pulse 550ms ease; }
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+    @media (max-width: 930px) {
+      .app { grid-template-columns: 1fr; }
+      .timer-shell { width: min(84vw, 430px); }
+    }
+    @media (max-width: 640px) {
+      body { padding: 10px; }
+      .hero, .controls { padding: 16px; gap: 16px; }
+      .timer-shell { width: min(88vw, 390px); }
+      .core { width: 68.5%; }
+      .button-row, .mini-grid, .settings-grid { grid-template-columns: 1fr; }
+      .button-row button { padding: 14px 12px; }
+      .session-meta { width: min(220px, 100%); }
+      .meta-row { font-size: 0.88rem; }
+      .mini-card .v { font-size: 1.15rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="panel hero" id="heroPanel">
+      <div class="header">
+        <div class="title-wrap">
+          <h1>Interval Timer Pro</h1>
+          <p>Timer a intervalli installabile come app, con anello fase, anello sessione e impostazioni personalizzabili.</p>
+        </div>
+        <div class="status-pill paused" id="statusPill">Pronto</div>
+      </div>
+
+      <div class="timer-wrap">
+        <div class="timer-shell">
+          <svg class="ring-svg" viewBox="0 0 380 380" aria-hidden="true">
+            <circle class="ring-track ring-overall-track" cx="190" cy="190" r="168"></circle>
+            <circle class="ring-progress ring-overall-progress" id="overallRingProgress" cx="190" cy="190" r="168"></circle>
+            <circle class="ring-track ring-phase-track" cx="190" cy="190" r="146"></circle>
+            <circle class="ring-progress ring-phase-progress" id="phaseRingProgress" cx="190" cy="190" r="146"></circle>
+          </svg>
+          <div class="core">
+            <div class="phase-label" id="phaseLabel">Esercizio</div>
+            <h2 class="timer-value" id="timerValue">00:30</h2>
+            <div class="round-label" id="roundLabel">Round 1 di 10</div>
+            <div class="session-meta">
+              <div class="meta-row">
+                <span>Trascorso</span>
+                <strong id="elapsedValue">00:00</strong>
+              </div>
+              <div class="meta-row">
+                <span>Residuo totale</span>
+                <strong id="remainingTotalValue">06:40</strong>
+              </div>
+              <div class="meta-row">
+                <span>Durata totale</span>
+                <strong id="totalDurationValue">06:40</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="button-row">
+        <button class="primary" id="startPauseBtn">Avvia</button>
+        <button class="secondary" id="skipBtn">Salta fase</button>
+        <button class="danger" id="resetBtn">Reset</button>
+      </div>
+
+      <div class="install-row">
+        <button class="install-button" id="installBtn" hidden>Installa app</button>
+      </div>
+
+      <div class="mini-grid">
+        <div class="mini-card">
+          <div class="k">Durata esercizio</div>
+          <div class="v" id="exerciseInfo">30 s</div>
+        </div>
+        <div class="mini-card">
+          <div class="k">Durata pausa</div>
+          <div class="v" id="restInfo">10 s</div>
+        </div>
+        <div class="mini-card">
+          <div class="k">Ripetizioni</div>
+          <div class="v" id="roundsInfo">10</div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel controls">
+      <h2 class="section-title">Impostazioni</h2>
+
+      <div class="settings-grid">
+        <div class="field">
+          <label for="exerciseSeconds">Esercizio (secondi)</label>
+          <input id="exerciseSeconds" inputmode="numeric" type="number" min="1" max="3600" step="1" value="30" />
+        </div>
+        <div class="field">
+          <label for="restSeconds">Pausa (secondi)</label>
+          <input id="restSeconds" inputmode="numeric" type="number" min="0" max="3600" step="1" value="10" />
+        </div>
+        <div class="field">
+          <label for="rounds">Ripetizioni</label>
+          <input id="rounds" inputmode="numeric" type="number" min="1" max="999" step="1" value="10" />
+        </div>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <strong>Segnali sonori</strong>
+          <small>Avviso alla fine di esercizio, pausa e allenamento.</small>
+        </div>
+        <label class="toggle" aria-label="Attiva o disattiva segnali sonori">
+          <input type="checkbox" id="soundEnabled" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <p class="hint">
+        L’anello interno mostra il tempo residuo della fase corrente. L’anello esterno mostra il tempo residuo dell’intera sessione, comprese le pause.
+      </p>
+
+      <p class="footer-note" id="installHint">
+        Per diventare una vera app installabile va aperto da un indirizzo web in HTTPS, non da un file locale.
+      </p>
+    </aside>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      heroPanel: $('heroPanel'),
+      statusPill: $('statusPill'),
+      phaseLabel: $('phaseLabel'),
+      timerValue: $('timerValue'),
+      roundLabel: $('roundLabel'),
+      phaseRingProgress: $('phaseRingProgress'),
+      overallRingProgress: $('overallRingProgress'),
+      elapsedValue: $('elapsedValue'),
+      remainingTotalValue: $('remainingTotalValue'),
+      totalDurationValue: $('totalDurationValue'),
+      exerciseInfo: $('exerciseInfo'),
+      restInfo: $('restInfo'),
+      roundsInfo: $('roundsInfo'),
+      exerciseSeconds: $('exerciseSeconds'),
+      restSeconds: $('restSeconds'),
+      rounds: $('rounds'),
+      soundEnabled: $('soundEnabled'),
+      startPauseBtn: $('startPauseBtn'),
+      skipBtn: $('skipBtn'),
+      resetBtn: $('resetBtn'),
+      installBtn: $('installBtn'),
+      installHint: $('installHint')
+    };
+
+    const PHASE_CIRCUMFERENCE = 2 * Math.PI * 146;
+    const OVERALL_CIRCUMFERENCE = 2 * Math.PI * 168;
+    els.phaseRingProgress.style.strokeDasharray = String(PHASE_CIRCUMFERENCE);
+    els.overallRingProgress.style.strokeDasharray = String(OVERALL_CIRCUMFERENCE);
+
+    let state = {
+      running: false,
+      completed: false,
+      phase: 'exercise',
+      round: 1,
+      remainingMs: 30000,
+      durationMs: 30000,
+      totalElapsedMs: 0,
+      endAt: null,
+      timerId: null
+    };
+
+    let installPrompt = null;
+    let audioCtx = null;
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function formatTime(ms) {
+      const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    }
+
+    function formatSeconds(seconds) {
+      return `${seconds} s`;
+    }
+
+    function persistSettings() {
+      const data = {
+        exerciseSeconds: els.exerciseSeconds.value,
+        restSeconds: els.restSeconds.value,
+        rounds: els.rounds.value,
+        soundEnabled: els.soundEnabled.checked
+      };
+      localStorage.setItem('intervalTimerSettings', JSON.stringify(data));
+    }
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem('intervalTimerSettings');
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.exerciseSeconds != null) els.exerciseSeconds.value = data.exerciseSeconds;
+        if (data.restSeconds != null) els.restSeconds.value = data.restSeconds;
+        if (data.rounds != null) els.rounds.value = data.rounds;
+        if (typeof data.soundEnabled === 'boolean') els.soundEnabled.checked = data.soundEnabled;
+      } catch (error) {
+        console.warn('Impossibile caricare le impostazioni salvate.', error);
+      }
+    }
+
+    function applyPresetFromUrl() {
+      const params = new URLSearchParams(location.search);
+      const preset = params.get('preset');
+      if (preset === 'tabata') {
+        els.exerciseSeconds.value = '20';
+        els.restSeconds.value = '10';
+        els.rounds.value = '8';
+      } else if (preset === 'quick') {
+        els.exerciseSeconds.value = '30';
+        els.restSeconds.value = '10';
+        els.rounds.value = '10';
+      }
+    }
+
+    function readSettings({ sanitizeInputs = false } = {}) {
+      const getRaw = (el, fallback) => {
+        const trimmed = String(el.value).trim();
+        if (trimmed === '') return fallback;
+        const parsed = parseInt(trimmed, 10);
+        return Number.isFinite(parsed) ? parsed : fallback;
+      };
+
+      const exercise = clamp(getRaw(els.exerciseSeconds, 30), 1, 3600);
+      const rest = clamp(getRaw(els.restSeconds, 10), 0, 3600);
+      const rounds = clamp(getRaw(els.rounds, 10), 1, 999);
+
+      if (sanitizeInputs) {
+        els.exerciseSeconds.value = String(exercise);
+        els.restSeconds.value = String(rest);
+        els.rounds.value = String(rounds);
+      }
+
+      return { exercise, rest, rounds };
+    }
+
+    function totalWorkoutMs() {
+      const { exercise, rest, rounds } = readSettings();
+      return ((exercise + rest) * rounds - rest) * 1000;
+    }
+
+    function phaseDurationMs(phase) {
+      const { exercise, rest } = readSettings();
+      return (phase === 'exercise' ? exercise : rest) * 1000;
+    }
+
+    function computeRemainingWorkoutMs() {
+      const { exercise, rest, rounds } = readSettings();
+      if (state.completed) return 0;
+
+      let total = 0;
+
+      if (state.phase === 'exercise') {
+        total += state.remainingMs;
+        if (state.round < rounds && rest > 0) total += rest * 1000;
+        const remainingRoundsAfterCurrent = rounds - state.round;
+        total += remainingRoundsAfterCurrent * exercise * 1000;
+        total += remainingRoundsAfterCurrent * rest * 1000;
+      } else {
+        total += state.remainingMs;
+        total += exercise * 1000;
+        const remainingRoundsAfterRest = rounds - state.round;
+        total += remainingRoundsAfterRest * exercise * 1000;
+        total += remainingRoundsAfterRest * rest * 1000;
+      }
+
+      return clamp(total, 0, totalWorkoutMs());
+    }
+
+    function updateInfoCards() {
+      const { exercise, rest, rounds } = readSettings();
+      els.exerciseInfo.textContent = formatSeconds(exercise);
+      els.restInfo.textContent = formatSeconds(rest);
+      els.roundsInfo.textContent = String(rounds);
+      els.totalDurationValue.textContent = formatTime(totalWorkoutMs());
+    }
+
+    function updateUI() {
+      const { rounds, rest } = readSettings();
+      const isRest = state.phase === 'rest';
+      const phaseColor = state.completed ? 'var(--danger)' : isRest ? 'var(--rest)' : 'var(--exercise)';
+
+      els.phaseLabel.textContent = state.completed ? 'Allenamento finito' : isRest ? 'Pausa' : 'Esercizio';
+      els.timerValue.textContent = formatTime(state.remainingMs);
+      els.roundLabel.textContent = state.completed
+        ? `Hai completato ${rounds} round`
+        : `Round ${state.round} di ${rounds}`;
+
+      const phaseRatio = state.durationMs > 0 ? (state.remainingMs / state.durationMs) : 0;
+      els.phaseRingProgress.style.stroke = phaseColor;
+      els.phaseRingProgress.style.strokeDashoffset = String(PHASE_CIRCUMFERENCE * (1 - phaseRatio));
+
+      const totalMs = totalWorkoutMs();
+      const totalRemainingMs = computeRemainingWorkoutMs();
+      state.totalElapsedMs = clamp(totalMs - totalRemainingMs, 0, totalMs);
+      const totalRatio = totalMs > 0 ? (totalRemainingMs / totalMs) : 0;
+      els.overallRingProgress.style.strokeDashoffset = String(OVERALL_CIRCUMFERENCE * (1 - totalRatio));
+
+      els.elapsedValue.textContent = formatTime(state.totalElapsedMs);
+      els.remainingTotalValue.textContent = formatTime(totalRemainingMs);
+      els.totalDurationValue.textContent = formatTime(totalMs);
+
+      if (state.completed) {
+        els.statusPill.textContent = 'Completato';
+        els.statusPill.className = 'status-pill done';
+      } else if (state.running) {
+        els.statusPill.textContent = isRest ? 'Pausa' : 'Esercizio';
+        els.statusPill.className = 'status-pill ' + (isRest ? 'rest' : 'exercise');
+      } else {
+        els.statusPill.textContent = 'Pronto';
+        els.statusPill.className = 'status-pill paused';
+      }
+
+      els.startPauseBtn.textContent = state.completed ? 'Ricomincia' : state.running ? 'Pausa' : 'Avvia';
+      els.skipBtn.disabled = state.completed;
+      els.skipBtn.style.opacity = state.completed ? '0.45' : '1';
+
+      if (!state.running && !state.completed && rest === 0 && state.phase === 'rest') {
+        state.phase = 'exercise';
+      }
+    }
+
+    function flashPanel() {
+      els.heroPanel.classList.remove('flash');
+      void els.heroPanel.offsetWidth;
+      els.heroPanel.classList.add('flash');
+    }
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      return audioCtx;
+    }
+
+    function playBeep(freq = 880, duration = 0.14, delay = 0) {
+      if (!els.soundEnabled.checked) return;
+      const ctx = getAudioContext();
+      const start = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    }
+
+    function beepSequence(type) {
+      if (!els.soundEnabled.checked) return;
+      if (type === 'workEnd') {
+        playBeep(980, 0.12, 0);
+        playBeep(980, 0.12, 0.16);
+      } else if (type === 'restEnd') {
+        playBeep(740, 0.12, 0);
+        playBeep(920, 0.14, 0.16);
+      } else if (type === 'done') {
+        playBeep(660, 0.12, 0);
+        playBeep(880, 0.12, 0.16);
+        playBeep(1100, 0.2, 0.34);
+      }
+    }
+
+    function resetTimer() {
+      const { exercise } = readSettings({ sanitizeInputs: true });
+      state.running = false;
+      state.completed = false;
+      state.phase = 'exercise';
+      state.round = 1;
+      state.durationMs = exercise * 1000;
+      state.remainingMs = state.durationMs;
+      state.totalElapsedMs = 0;
+      state.endAt = null;
+      cancelAnimationFrame(state.timerId);
+      updateInfoCards();
+      updateUI();
+      persistSettings();
+    }
+
+    function startTimer() {
+      readSettings({ sanitizeInputs: true });
+      updateInfoCards();
+      persistSettings();
+
+      if (state.completed) {
+        resetTimer();
+      }
+
+      if (!state.running) {
+        if (state.remainingMs <= 0) {
+          state.durationMs = phaseDurationMs(state.phase);
+          state.remainingMs = state.durationMs;
+        }
+        state.running = true;
+        state.endAt = performance.now() + state.remainingMs;
+        cancelAnimationFrame(state.timerId);
+        tick();
+      }
+      updateUI();
+    }
+
+    function pauseTimer() {
+      if (!state.running) return;
+      state.running = false;
+      state.remainingMs = Math.max(0, state.endAt - performance.now());
+      cancelAnimationFrame(state.timerId);
+      updateUI();
+    }
+
+    function finishWorkout() {
+      state.running = false;
+      state.completed = true;
+      state.remainingMs = 0;
+      state.totalElapsedMs = totalWorkoutMs();
+      cancelAnimationFrame(state.timerId);
+      beepSequence('done');
+      flashPanel();
+      updateUI();
+    }
+
+    function nextPhase() {
+      const { rounds, rest } = readSettings();
+      beepSequence(state.phase === 'exercise' ? 'workEnd' : 'restEnd');
+      flashPanel();
+
+      if (state.phase === 'exercise') {
+        if (rest > 0) {
+          state.phase = 'rest';
+          state.durationMs = rest * 1000;
+          state.remainingMs = state.durationMs;
+        } else {
+          if (state.round >= rounds) {
+            finishWorkout();
+            return;
+          }
+          state.round += 1;
+          state.phase = 'exercise';
+          state.durationMs = phaseDurationMs('exercise');
+          state.remainingMs = state.durationMs;
+        }
+      } else {
+        if (state.round >= rounds) {
+          finishWorkout();
+          return;
+        }
+        state.round += 1;
+        state.phase = 'exercise';
+        state.durationMs = phaseDurationMs('exercise');
+        state.remainingMs = state.durationMs;
+      }
+
+      if (state.running) {
+        state.endAt = performance.now() + state.remainingMs;
+        tick();
+      }
+      updateUI();
+    }
+
+    function tick() {
+      if (!state.running) return;
+      const now = performance.now();
+      state.remainingMs = Math.max(0, state.endAt - now);
+      updateUI();
+
+      if (state.remainingMs <= 0) {
+        nextPhase();
+        return;
+      }
+      state.timerId = requestAnimationFrame(tick);
+    }
+
+    function toggleStartPause() {
+      if (state.running) pauseTimer();
+      else startTimer();
+    }
+
+    function skipPhase() {
+      if (state.completed) return;
+      if (!state.running) state.running = true;
+      nextPhase();
+    }
+
+    function syncInputIfNeeded(el, fallback) {
+      const raw = String(el.value).trim();
+      if (raw === '' || Number.isNaN(parseInt(raw, 10))) {
+        el.value = String(fallback);
+      } else {
+        readSettings({ sanitizeInputs: true });
+      }
+      updateInfoCards();
+      if (!state.running) resetTimer();
+      persistSettings();
+    }
+
+    els.exerciseSeconds.addEventListener('input', updateInfoCards);
+    els.restSeconds.addEventListener('input', updateInfoCards);
+    els.rounds.addEventListener('input', updateInfoCards);
+    els.exerciseSeconds.addEventListener('blur', () => syncInputIfNeeded(els.exerciseSeconds, 30));
+    els.restSeconds.addEventListener('blur', () => syncInputIfNeeded(els.restSeconds, 10));
+    els.rounds.addEventListener('blur', () => syncInputIfNeeded(els.rounds, 10));
+    els.soundEnabled.addEventListener('change', persistSettings);
+
+    els.startPauseBtn.addEventListener('click', toggleStartPause);
+    els.skipBtn.addEventListener('click', skipPhase);
+    els.resetBtn.addEventListener('click', resetTimer);
+
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        event.preventDefault();
+        toggleStartPause();
+      } else if (event.key.toLowerCase() === 'r') {
+        resetTimer();
+      } else if (event.key.toLowerCase() === 's') {
+        skipPhase();
+      }
+    });
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      installPrompt = event;
+      els.installBtn.hidden = false;
+      els.installBtn.classList.add('visible');
+      els.installHint.textContent = 'Questa versione è pronta per l’installazione. Premi “Installa app” oppure usa il menu di Chrome.';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installPrompt = null;
+      els.installBtn.hidden = true;
+      els.installBtn.classList.remove('visible');
+      els.installHint.textContent = 'App installata correttamente.';
+    });
+
+    els.installBtn.addEventListener('click', async () => {
+      if (!installPrompt) return;
+      const result = await installPrompt.prompt();
+      if (result && result.outcome) {
+        console.log('Esito installazione:', result.outcome);
+      }
+      installPrompt = null;
+      els.installBtn.hidden = true;
+      els.installBtn.classList.remove('visible');
+    });
+
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((error) => {
+          console.warn('Registrazione service worker fallita:', error);
+        });
+      });
+    }
+
+    applyPresetFromUrl();
+    loadSettings();
+    readSettings({ sanitizeInputs: true });
+    updateInfoCards();
+    resetTimer();
+  </script>
+</body>
+</html>

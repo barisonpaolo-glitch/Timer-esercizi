@@ -1,0 +1,63 @@
+{
+  "id": "/",
+  "name": "Interval Timer Pro",
+  "short_name": "Interval Timer",
+  "description": "Timer a intervalli con esercizio, pausa, ripetizioni e progresso totale, installabile come app.",
+  "lang": "it",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "categories": [
+    "health",
+    "sports",
+    "productivity"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./icons/screenshot-mobile.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Schermata principale del timer"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Allenamento rapido",
+      "short_name": "Rapido",
+      "url": "./?preset=quick",
+      "description": "30 secondi esercizio, 10 secondi pausa, 10 round"
+    },
+    {
+      "name": "Tabata",
+      "short_name": "Tabata",
+      "url": "./?preset=tabata",
+      "description": "20 secondi esercizio, 10 secondi pausa, 8 round"
+    }
+  ]
+}
